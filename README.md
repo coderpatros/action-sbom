@@ -87,6 +87,59 @@ python3 scripts/sbom.py https://github.com/owner/repo/blob/main/.github/workflow
 
 Both GitHub blob URLs (`github.com/.../blob/...`) and raw content URLs (`raw.githubusercontent.com/...`) are accepted.
 
+### Scanning all workflows in a repository
+
+`scripts/repo_sboms.py` generates one SBOM per workflow file for every workflow found in a repository's `.github/workflows/` directory, without needing to clone the repo.
+
+```sh
+# Write one SBOM per workflow into the current directory
+python3 scripts/repo_sboms.py owner/repo
+
+# Write SBOMs into a specific output directory
+python3 scripts/repo_sboms.py owner/repo -o sboms/
+
+# Scan a specific branch, tag, or SHA
+python3 scripts/repo_sboms.py owner/repo --ref main -o sboms/
+
+# A full GitHub URL is also accepted
+python3 scripts/repo_sboms.py https://github.com/owner/repo -o sboms/
+
+# Pass a token to avoid rate limiting or to access private repos
+python3 scripts/repo_sboms.py owner/repo --token "$GITHUB_TOKEN" -o sboms/
+```
+
+Each workflow file `ci.yml` produces a corresponding `ci.json` SBOM in the output directory. The `workflow_name` field in each SBOM's metadata identifies the source file as `owner/repo/.github/workflows/ci.yml`.
+
+### Scanning all workflows across an organisation
+
+`scripts/org_sboms.py` extends `repo_sboms.py` to cover an entire GitHub organisation. It discovers every repository in the org and generates one SBOM per workflow file for each repo, without needing to clone anything.
+
+```sh
+# Scan all repos in an org, write SBOMs under ./sboms/<owner>/<repo>/
+python3 scripts/org_sboms.py my-org -o sboms/
+
+# Skip archived and forked repos
+python3 scripts/org_sboms.py my-org -o sboms/ --skip-archived --skip-forks
+
+# Only scan public repos
+python3 scripts/org_sboms.py my-org -o sboms/ --repo-type public
+
+# Pass a token to avoid rate limiting or to access private repos
+python3 scripts/org_sboms.py my-org --token "$GITHUB_TOKEN" -o sboms/
+```
+
+Output is written under `<output-dir>/<owner>/<repo>/`, with one JSON file per workflow — the same layout `repo_sboms.py` uses for a single repo. For example, `.github/workflows/ci.yml` in `my-org/my-repo` becomes `sboms/my-org/my-repo/ci.json`.
+
+| Option | Description |
+|---|---|
+| `-o`, `--output DIR` | Root directory to write SBOMs into (default: current directory) |
+| `-t`, `--token TOKEN` | GitHub token (default: `$GITHUB_TOKEN`) |
+| `--skip-archived` | Exclude archived repositories |
+| `--skip-forks` | Exclude forked repositories |
+| `--repo-type TYPE` | Filter by type: `all`, `public`, `private`, `forks`, `sources`, `member` (default: `all`) |
+
+Repos that cannot be scanned (for example because they have no `.github/workflows/` directory) are skipped with a warning; the script continues scanning the remaining repos and prints a summary when done.
+
 ## Security notes
 
 **Invisible Unicode characters in refs** - the action detects refs that contain invisible or non-printable Unicode characters (for example a zero-width space appended to what looks like a SHA). These refs are resolved as-is against the GitHub API, because that is what the runner does - but the affected component is flagged with `cdx:github:action:suspicious-ref: true` in the SBOM and a warning annotation is emitted in the workflow log. An invisible-char ref can make a branch reference look visually identical to a pinned SHA, allowing an attacker-controlled branch to be silently executed.
