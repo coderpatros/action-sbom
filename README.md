@@ -87,6 +87,29 @@ python3 scripts/sbom.py https://github.com/owner/repo/blob/main/.github/workflow
 
 Both GitHub blob URLs (`github.com/.../blob/...`) and raw content URLs (`raw.githubusercontent.com/...`) are accepted.
 
+### Scanning all workflows in a repository
+
+`scripts/repo_sboms.py` generates one SBOM per workflow file for every workflow found in a repository's `.github/workflows/` directory, without needing to clone the repo.
+
+```sh
+# Write one SBOM per workflow into the current directory
+python3 scripts/repo_sboms.py owner/repo
+
+# Write SBOMs into a specific output directory
+python3 scripts/repo_sboms.py owner/repo -o sboms/
+
+# Scan a specific branch, tag, or SHA
+python3 scripts/repo_sboms.py owner/repo --ref main -o sboms/
+
+# A full GitHub URL is also accepted
+python3 scripts/repo_sboms.py https://github.com/owner/repo -o sboms/
+
+# Pass a token to avoid rate limiting or to access private repos
+python3 scripts/repo_sboms.py owner/repo --token "$GITHUB_TOKEN" -o sboms/
+```
+
+Each workflow file `ci.yml` produces a corresponding `ci.json` SBOM in the output directory. The `workflow_name` field in each SBOM's metadata identifies the source file as `owner/repo/.github/workflows/ci.yml`.
+
 ## Security notes
 
 **Invisible Unicode characters in refs** - the action detects refs that contain invisible or non-printable Unicode characters (for example a zero-width space appended to what looks like a SHA). These refs are resolved as-is against the GitHub API, because that is what the runner does - but the affected component is flagged with `cdx:github:action:suspicious-ref: true` in the SBOM and a warning annotation is emitted in the workflow log. An invisible-char ref can make a branch reference look visually identical to a pinned SHA, allowing an attacker-controlled branch to be silently executed.
